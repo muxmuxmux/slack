@@ -410,6 +410,18 @@ func (s *SlackClient) consumeRTMEvents(ctx context.Context, rtm *slack.RTM) {
 			return
 		case evt := <-eventChan:
 			s.HandleSlackEvent(ctx, evt.Data)
+			if observe := s.Main.OnRTMUserStatus; observe != nil {
+				switch update := evt.Data.(type) {
+				case *slack.UserChangeEvent:
+					if update.HasStatus {
+						observe(ctx, s, update.User, update.EventTS)
+					}
+				case *slack.UserStatusChangedEvent:
+					if update.HasStatus {
+						observe(ctx, s, update.User, update.EventTS)
+					}
+				}
+			}
 		}
 	}
 }

@@ -28,6 +28,10 @@ import (
 )
 
 type SlackConnector struct {
+	// OnRTMUserStatus observes complete status payloads in RTM receive order.
+	// Configure it before starting the bridge.
+	OnRTMUserStatus func(context.Context, *SlackClient, slack.User, string)
+
 	br      *bridgev2.Bridge
 	Config  Config
 	DB      *slackdb.SlackDB
