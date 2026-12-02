@@ -202,6 +202,7 @@ func init() {
 		event.StateTopic.Type: {Level: event.CapLevelFullySupported},
 	}
 	dmCaps.MemberActions = nil
+	dmCaps.DeleteChat = true
 }
 
 func (s *SlackClient) GetCapabilities(ctx context.Context, portal *bridgev2.Portal) *event.RoomFeatures {

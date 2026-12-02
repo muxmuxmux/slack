@@ -45,6 +45,7 @@ var (
 	_ bridgev2.RoomNameHandlingNetworkAPI    = (*SlackClient)(nil)
 	_ bridgev2.RoomTopicHandlingNetworkAPI   = (*SlackClient)(nil)
 	_ bridgev2.MembershipHandlingNetworkAPI  = (*SlackClient)(nil)
+	_ bridgev2.DeleteChatHandlingNetworkAPI  = (*SlackClient)(nil)
 )
 
 func (s *SlackClient) HandleMatrixMessage(ctx context.Context, msg *bridgev2.MatrixMessage) (*bridgev2.MatrixMessageResponse, error) {
@@ -523,4 +524,26 @@ func (s *SlackClient) HandleMatrixRoomTopic(ctx context.Context, msg *bridgev2.M
 	msg.Portal.Topic = msg.Content.Topic
 	msg.Portal.TopicSet = true
 	return true, nil
+}
+
+// HandleMatrixDeleteChat closes a DM or group DM on Slack, which hides it from
+// the user's sidebar while keeping its history. Channels are not left here:
+// leaving a channel must be done in Slack.
+func (s *SlackClient) HandleMatrixDeleteChat(ctx context.Context, msg *bridgev2.MatrixDeleteChat) error {
+	if s.Client == nil {
+		return bridgev2.ErrNotLoggedIn
+	}
+	if msg.Portal.RoomType != database.RoomTypeDM && msg.Portal.RoomType != database.RoomTypeGroupDM {
+		return errors.New("deleting Slack channels is not supported, leave the channel in Slack instead")
+	}
+	_, channelID := slackid.ParsePortalID(msg.Portal.ID)
+	if channelID == "" {
+		return errors.New("invalid channel ID")
+	}
+	_, alreadyClosed, err := s.Client.CloseConversationContext(ctx, channelID)
+	if err != nil {
+		return wrapSlackMatrixError(fmt.Errorf("failed to close conversation: %w", err))
+	}
+	zerolog.Ctx(ctx).Debug().Bool("already_closed", alreadyClosed).Msg("Closed Slack conversation")
+	return nil
 }
