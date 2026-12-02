@@ -513,6 +513,10 @@ func (s *SlackClient) wrapUserInfo(userID string, info *slack.User, botInfo *sla
 		if info.TZ != "" {
 			ep.With("m.tz", info.TZ)
 		}
+		// mux: the title and pronouns the same user object carries, which upstream drops.
+		if fields := slackProfileExtras(info); len(fields) > 0 {
+			ep.With("io.most.profile", fields)
+		}
 		isBot = isBot || info.IsBot || info.IsAppUser
 	} else if botInfo != nil {
 		name = ptr.Ptr(s.Main.Config.FormatBotDisplayname(botInfo, &s.BootResp.Team.TeamInfo))
@@ -647,4 +651,16 @@ func (s *SlackClient) GetUserInfo(ctx context.Context, ghost *bridgev2.Ghost) (*
 		return nil, nil
 	}
 	return s.fetchUserInfo(ctx, userID, meta.SlackUpdatedTS, ghost)
+}
+
+// slackProfileExtras returns the user's title and pronouns for the io.most.profile key.
+func slackProfileExtras(info *slack.User) map[string]string {
+	fields := map[string]string{}
+	if v := strings.TrimSpace(info.Profile.Title); v != "" {
+		fields["title"] = v
+	}
+	if v := strings.TrimSpace(info.Profile.Pronouns); v != "" {
+		fields["pronouns"] = v
+	}
+	return fields
 }
